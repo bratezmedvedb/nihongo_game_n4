@@ -11489,11 +11489,41 @@ applyFiltersAndRestart();
 let buildMode = false;
 const choiceRender = renderQuestion;
 
+// ===== Режим «Проще / Сложнее» =====
+let easyMode = localStorage.getItem('easy_mode') === '1';
+
+function syncHint(){
+  const card = document.querySelector('.sentence-card');
+  const item = currentQuestions[qIndex];
+  if(!card || !item || qIndex >= currentQuestions.length) return;
+  let hint = card.querySelector('.build-hint');
+  if(easyMode && !hint){
+    hint = document.createElement('div');
+    hint.className = 'build-hint';
+    hint.textContent = parseBack(item.back).translation;
+    card.appendChild(hint);
+  } else if(!easyMode && hint && !buildMode){
+    hint.remove();
+  }
+}
+
+const easyBtn = document.createElement('button');
+easyBtn.className = 'back-btn';
+const updateEasyBtn = () => { easyBtn.textContent = easyMode ? '🔥 Сложнее' : '🌱 Проще'; };
+updateEasyBtn();
+easyBtn.addEventListener('click', () => {
+  easyMode = !easyMode;
+  try{ localStorage.setItem('easy_mode', easyMode ? '1' : '0'); }catch(e){}
+  updateEasyBtn();
+  syncHint();
+});
+
 // кнопка переключения режима в верхней панели
 const modeBtn = document.createElement('button');
 modeBtn.className = 'back-btn';
 modeBtn.textContent = '🧩 Собрать';
 document.querySelector('.top-bar').insertBefore(modeBtn, document.getElementById('openInfoBtn'));
+document.querySelector('.top-bar').insertBefore(easyBtn, modeBtn);
 modeBtn.addEventListener('click', () => {
   buildMode = !buildMode;
   modeBtn.textContent = buildMode ? '🔘 Выбрать' : '🧩 Собрать';
@@ -11505,6 +11535,7 @@ renderQuestion = function(){
   // обычный режим, конец игры и ответы из одного знака (частицы)
   if(!buildMode || !item || Array.from(item.answer).length < 2){
     choiceRender();
+    syncHint();
     return;
   }
 
