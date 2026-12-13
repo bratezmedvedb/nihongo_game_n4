@@ -11469,5 +11469,101 @@ overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.clas
 // Старт при загрузке
 applyFiltersAndRestart();
 </script>
+<style>
+  .modal-overlay.open { display: flex; }
+  .fb-grammar { white-space: pre-line; }
+  .sentence-card p { color: var(--ink) !important; }
+
+  .build-hint { margin-top: 10px; font-size: 15px; font-weight: 700; color: var(--strawberry-deep); }
+  .build-answer, .tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .build-answer { min-height: 62px; padding: 8px; border: 2px dashed var(--peach); border-radius: 16px; }
+  .tile {
+    font-family: inherit; font-size: 20px; font-weight: 700; padding: 8px 14px; cursor: pointer;
+    color: var(--ink); background: var(--paper); border: 2px solid var(--peach);
+    border-radius: 14px; box-shadow: 0 3px 0 var(--peach);
+  }
+  .tile.used { visibility: hidden; }
+</style>
+
+<script>
+let buildMode = false;
+const choiceRender = renderQuestion;
+
+// кнопка переключения режима в верхней панели
+const modeBtn = document.createElement('button');
+modeBtn.className = 'back-btn';
+modeBtn.textContent = '🧩 Собрать';
+document.querySelector('.top-bar').insertBefore(modeBtn, document.getElementById('openInfoBtn'));
+modeBtn.addEventListener('click', () => {
+  buildMode = !buildMode;
+  modeBtn.textContent = buildMode ? '🔘 Выбрать' : '🧩 Собрать';
+  applyFiltersAndRestart();
+});
+
+renderQuestion = function(){
+  const item = currentQuestions[qIndex];
+  // обычный режим, конец игры и ответы из одного знака (частицы)
+  if(!buildMode || !item || Array.from(item.answer).length < 2){
+    choiceRender();
+    return;
+  }
+
+  answered = false;
+  const total = currentQuestions.length;
+  document.getElementById('qNum').textContent = qIndex + 1;
+  document.getElementById('progressFill').style.width = Math.round(qIndex / total * 100) + '%';
+
+  const split = s => s.match(/.[ゃゅょャュョ]?/gu) || [];
+  const right = split(item.answer);
+  const extra = shuffle([...new Set(item.options.flatMap(split))].filter(c => !right.includes(c))).slice(0, 4);
+
+  const area = document.getElementById('quizArea');
+  area.innerHTML = `
+    <div class="sentence-card">
+      <div class="sentence-jp">${escapeHtml(item.blanked).replace('______', '<span class="blank">______</span>')}</div>
+      <div class="build-hint">${escapeHtml(parseBack(item.back).translation)}</div>
+    </div>
+    <div class="build-answer" id="buildAnswer"></div>
+    <div class="tiles" id="tiles"></div>
+    <button class="next-btn show" id="checkBtn">Проверить</button>
+    <div class="feedback-panel" id="feedbackPanel"></div>
+    <button class="next-btn" id="nextBtn">Дальше →</button>
+  `;
+  const answerBox = document.getElementById('buildAnswer');
+
+  shuffle(right.concat(extra)).forEach(ch => {
+    const tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.textContent = ch;
+    tile.addEventListener('click', () => {
+      if(answered) return;
+      tile.classList.add('used');
+      const picked = document.createElement('button');
+      picked.className = 'tile';
+      picked.textContent = ch;
+      picked.addEventListener('click', () => {
+        if(answered) return;
+        picked.remove();
+        tile.classList.remove('used');
+      });
+      answerBox.appendChild(picked);
+    });
+    document.getElementById('tiles').appendChild(tile);
+  });
+
+  document.getElementById('checkBtn').addEventListener('click', function(){
+    const chosen = answerBox.textContent;
+    if(!chosen) return;
+    this.classList.remove('show');
+    area.querySelector('.blank')?.replaceChildren(item.answer);
+    onAnswer(chosen, item, document.createElement('div'));
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    qIndex++;
+    renderQuestion();
+  });
+};
+</script>
 </body>
 </html>
