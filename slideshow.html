@@ -3913,5 +3913,96 @@ function toggleFullScreen() {
   });
 })();
 </script>
+<script>
+(function () {
+  let ruOn = localStorage.getItem('ru_voice') === 'yes';
+  let ruBusy = false;
+  let ruToken = 0;
+  let ruDeadline = 0;
+
+  // Кнопка «+ Рус» рядом с кнопкой звука
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ctrl-3d-btn' + (ruOn ? ' active-toggle' : '');
+  btn.textContent = '+ Рус';
+  const soundBtn = document.getElementById('autoVoiceBtn');
+  (soundBtn.closest('.volume-hover-wrap') || soundBtn).after(btn);
+
+  btn.onclick = () => {
+    ruOn = !ruOn;
+    localStorage.setItem('ru_voice', ruOn ? 'yes' : 'no');
+    btn.classList.toggle('active-toggle', ruOn);
+    btn.blur(); // чтобы пробел не нажимал кнопку повторно
+    if (ruOn) playCurrentAudioManual();
+    else stopAudio();
+  };
+
+  function sayRu(id) {
+    const w = RAW_VOCABULARY.find(x => x.id === id);
+    if (!w || !('speechSynthesis' in window)) { ruBusy = false; return; }
+
+    const token = ++ruToken;
+    const text = w.translation.replace(/\(.*?\)/g, '').replace(/[~～〜]/g, '').replace(/\//g, ', ');
+    const ut = new SpeechSynthesisUtterance(text);
+    ut.lang = 'ru-RU';
+    ut.volume = appVolume;
+    ut.onstart = () => {
+      if (token === ruToken && !isAnswerHidden) {
+        document.getElementById('dispMeaning').classList.remove('hidden-answer');
+      }
+    };
+    ut.onend = ut.onerror = () => { if (token === ruToken) ruBusy = false; };
+    window.speechSynthesis.speak(ut);
+  }
+
+  const origStop = stopAudio;
+  stopAudio = function () {
+    ruToken++;
+    ruBusy = false;
+    origStop();
+  };
+
+  const origPlay = playWordAudio;
+  playWordAudio = function (id, ticket = null) {
+    if (ticket !== null && (!isAutoVoice || ticket !== audioTicket)) return;
+    if (ruBusy && ticket !== null) return; // не перебиваем перевод повтором
+
+    origPlay(id, ticket);
+
+    if (ruOn && 'speechSynthesis' in window) {
+      ruBusy = true;
+      ruDeadline = Date.now() + 15000; // страховка, если озвучка зависнет
+      activeAudio.addEventListener('ended', () => sayRu(id), { once: true });
+    }
+  };
+
+  // Если mp3 нет и японский читает синтезатор, русский встаёт в очередь за ним
+  const origFallback = speakFallback;
+  speakFallback = function (id) {
+    origFallback(id);
+    if (ruOn) sayRu(id);
+  };
+
+  // Слайд не переключается, пока перевод не дочитан
+  const origReset = resetProgress;
+  resetProgress = function () {
+    origReset();
+    if (!isPlaying) return;
+    clearTimeout(slideTimer);
+    let waited = false;
+    slideTimer = setTimeout(function check() {
+      if (ruBusy && Date.now() < ruDeadline) {
+        waited = true;
+        slideTimer = setTimeout(check, 200);
+      } else if (waited) {
+        waited = false;
+        slideTimer = setTimeout(nextSlide, 700);
+      } else {
+        nextSlide();
+      }
+    }, currentInterval);
+  };
+})();
+</script>
 </body>
 </html>
