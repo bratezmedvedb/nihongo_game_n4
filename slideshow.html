@@ -3866,5 +3866,52 @@ function toggleFullScreen() {
     startSrsReview();
   });
   </script>
+  <script>
+(function () {
+  const SELECTOR = '.kanji-display, .reading-display, .meaning-display';
+
+  function fitCard(center) {
+    if (!center.clientHeight) return; // вкладка скрыта
+
+    const items = [...center.querySelectorAll(SELECTOR)];
+
+    // сначала возвращаем размеры из CSS
+    items.forEach(el => el.style.fontSize = '');
+    const sizes = items.map(el => parseFloat(getComputedStyle(el).fontSize));
+    const apply = i => items[i].style.fontSize = sizes[i] + 'px';
+
+    // 1. подгоняем по ширине
+    items.forEach((el, i) => {
+      while (el.scrollWidth > el.clientWidth + 1 && sizes[i] > 14) {
+        sizes[i] *= 0.95;
+        apply(i);
+      }
+    });
+
+    // 2. подгоняем по высоте
+    const totalHeight = () => items.reduce((sum, el) =>
+      sum + el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom), 0);
+
+    let tries = 30;
+    while (totalHeight() > center.clientHeight && tries--) {
+      items.forEach((el, i) => { sizes[i] *= 0.95; apply(i); });
+    }
+  }
+
+  document.querySelectorAll('.card-center').forEach(center => {
+    const refit = () => fitCard(center);
+
+    // смена размера: полный экран, поворот телефона, открытие вкладки
+    new ResizeObserver(refit).observe(center);
+
+    // смена слова
+    new MutationObserver(refit).observe(center, {
+      childList: true, subtree: true, characterData: true
+    });
+
+    document.fonts.ready.then(refit);
+  });
+})();
+</script>
 </body>
 </html>
