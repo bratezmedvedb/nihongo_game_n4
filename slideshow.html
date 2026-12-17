@@ -747,24 +747,30 @@
       padding-right: 4px;
     }
     .lesson-chip {
-      height: 32px;
-      border-radius: 8px;
-      border: 1.5px solid var(--line);
-      background: var(--cream);
-      font-size: 0.8rem;
-      font-weight: 800;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: all 0.1s ease;
-    }
-    .lesson-chip.selected {
-      background: var(--peach);
-      border-color: var(--peach-deep);
-      box-shadow: 0 2px 0 var(--peach-deep);
-    }
+  --lc-bg: var(--strawberry);
+  --lc-border: var(--strawberry-deep);
+  height: 36px;
+  border-radius: 8px;
+  border: 2px solid var(--lc-border);
+  background: var(--lc-bg);
+  box-shadow: 0 3px 0 var(--lc-border);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.lesson-chip.st-red    { --lc-bg: var(--strawberry); --lc-border: var(--strawberry-deep); }
+.lesson-chip.st-yellow { --lc-bg: var(--star-bg);    --lc-border: var(--star-color); }
+.lesson-chip.st-green  { --lc-bg: var(--matcha);     --lc-border: var(--matcha-deep); }
+
+.lesson-chip.selected {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lc-border), inset 0 0 0 100px rgba(255, 255, 255, 0.35);
+}
 
     /* СПИСКИ */
     .list-wrapper {
@@ -3352,27 +3358,33 @@
   // КАСТОМНЫЙ РЕЖИМ (С ИСПРАВЛЕННЫМ СЧЁТЧИКОМ СЛОВ)
   const customSelectedLessons = new Set([1]);
 
-  function initCustomLessonPicker() {
-    const grid = document.getElementById('customLessonsChips');
-    grid.innerHTML = '';
-    for (let lvl = 1; lvl <= 73; lvl++) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `lesson-chip ${customSelectedLessons.has(lvl) ? 'selected' : ''}`;
-      btn.textContent = lvl;
-      btn.onclick = () => {
-        if (customSelectedLessons.has(lvl)) {
-          if (customSelectedLessons.size > 1) customSelectedLessons.delete(lvl);
-        } else {
-          customSelectedLessons.add(lvl);
-        }
-        btn.classList.toggle('selected', customSelectedLessons.has(lvl));
-        updateLessonCountBadge();
-      };
-      grid.appendChild(btn);
-    }
-    updateLessonCountBadge();
+function initCustomLessonPicker() {
+  const grid = document.getElementById('customLessonsChips');
+  grid.innerHTML = '';
+  for (let lvl = 1; lvl <= 73; lvl++) {
+    const words = RAW_VOCABULARY.filter(w => w.level_id === lvl);
+    const done = words.filter(w => isLearned(w.id)).length;
+    let st = 'st-yellow';
+    if (done === 0) st = 'st-red';
+    else if (done === words.length) st = 'st-green';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `lesson-chip ${st} ${customSelectedLessons.has(lvl) ? 'selected' : ''}`;
+    btn.textContent = lvl;
+    btn.onclick = () => {
+      if (customSelectedLessons.has(lvl)) {
+        if (customSelectedLessons.size > 1) customSelectedLessons.delete(lvl);
+      } else {
+        customSelectedLessons.add(lvl);
+      }
+      btn.classList.toggle('selected', customSelectedLessons.has(lvl));
+      updateLessonCountBadge();
+    };
+    grid.appendChild(btn);
   }
+  updateLessonCountBadge();
+}
 
   function updateLessonCountBadge() {
     document.getElementById('customLessonCountText').textContent = `${customSelectedLessons.size} выбрано`;
